@@ -5,7 +5,22 @@
         雅思词汇真经 - 注册
       </h1>
 
+      <p class="mb-4 text-sm text-gray-600 dark:text-gray-300">本站仅限邀请注册，请向管理员获取一次性邀请码。</p>
       <form @submit.prevent="handleRegister" class="space-y-4">
+        <div>
+          <label for="invitation-code" class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">邀请码</label>
+          <input
+            id="invitation-code"
+            v-model="form.invitationCode"
+            type="text"
+            required
+            maxlength="128"
+            autocomplete="off"
+            spellcheck="false"
+            class="w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+            placeholder="请输入一次性邀请码"
+          >
+        </div>
         <div>
           <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
             用户名
@@ -97,11 +112,16 @@ const form = ref({
   email: '',
   password: '',
   confirmPassword: '',
+  invitationCode: '',
 })
 const error = ref('')
 
 async function handleRegister() {
   error.value = ''
+  if (!form.value.invitationCode.trim()) {
+    error.value = '请输入邀请码'
+    return
+  }
 
   // 验证密码
   if (form.value.password !== form.value.confirmPassword) {
@@ -113,6 +133,7 @@ async function handleRegister() {
     username: form.value.username,
     email: form.value.email,
     password: form.value.password,
+    invitation_code: form.value.invitationCode.trim(),
   })
 
   if (result.success) {

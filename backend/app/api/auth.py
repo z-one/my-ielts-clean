@@ -1,10 +1,14 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy import update
 
 from app.database import get_db
 from app.models.user import User
+from app.models.invitation import InvitationCode
+from app.core.invitations import hash_invitation
 from app.schemas.user import UserCreate, UserResponse, Token
 from app.core.security import verify_password, get_password_hash, create_access_token
 from app.core.deps import get_current_user
@@ -15,7 +19,16 @@ router = APIRouter(prefix="/api/auth", tags=["认证"])
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user: UserCreate, db: Session = Depends(get_db)):
-    """用户注册"""
+    """用户注册；邀请码核销和用户创建在同一事务内完成。"""
+    now = datetime.utcnow()
+    invitation_hash = hash_invitation(user.invitation_code)
+    invitation = db.query(InvitationCode).filter(
+        InvitationCode.code_hash == invitation_hash,
+        InvitationCode.used_at.is_(None),
+        InvitationCode.expires_at > now,
+    ).first()
+    if invitation is None:
+        raise HTTPException(status_code=400, detail="邀请码无效或已失效")
     # 检查用户名是否已存在
     db_user = db.query(User).filter(User.username == user.username).first()
     if db_user:
@@ -32,8 +45,24 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
         email=user.email,
         password_hash=get_password_hash(user.password),
     )
-    db.add(new_user)
-    db.commit()
+    try:
+        # 条件更新保证并发请求只有一个可以核销；失败时一起回滚。
+        claimed = db.execute(update(InvitationCode).where(
+            InvitationCode.id == invitation.id,
+            InvitationCode.used_at.is_(None),
+            InvitationCode.expires_at > datetime.utcnow(),
+        ).values(used_at=datetime.utcnow()).execution_options(synchronize_session=False))
+        if claimed.rowcount != 1:
+            db.rollback()
+            raise HTTPException(status_code=400, detail="邀请码无效或已失效")
+        db.add(new_user)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="用户名或邮箱已被使用")
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(new_user)
     return new_user
 
