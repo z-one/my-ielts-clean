@@ -1,4 +1,7 @@
 .idea/
+.upstream-ruoyi/
+.venv-backend/
+.venv/
 .vscode/
 __pycache__/
 *.py[cod]

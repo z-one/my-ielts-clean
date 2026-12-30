@@ -78,7 +78,7 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     if not user:
         raise HTTPException(status_code=400, detail="邮箱或密码错误")
 
-    if not verify_password(form_data.password, user.password_hash):
+    if not verify_password(form_data.password, user.password_hash) or not user.is_active:
         raise HTTPException(status_code=400, detail="邮箱或密码错误")
 
     # 更新最后登录时间

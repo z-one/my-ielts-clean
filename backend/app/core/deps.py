@@ -25,12 +25,12 @@ def get_current_user(
         raise credentials_exception
 
     user_id: int = payload.get("sub")
-    if user_id is None:
+    if payload.get("scope") == "admin" or not str(user_id).isdigit():
         raise credentials_exception
 
     from app.models.user import User
     user = db.query(User).filter(User.id == user_id).first()
-    if user is None:
+    if user is None or not user.is_active:
         raise credentials_exception
 
     return user
@@ -56,8 +56,8 @@ def get_optional_current_user(
         return None
 
     user_id: int = payload.get("sub")
-    if user_id is None:
+    if payload.get("scope") == "admin" or not str(user_id).isdigit():
         return None
 
     from app.models.user import User
-    return db.query(User).filter(User.id == user_id).first()
+    return db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()

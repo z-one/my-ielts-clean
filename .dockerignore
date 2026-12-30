@@ -1,4 +1,7 @@
 .git
+.upstream-ruoyi
+.venv-backend
+.venv
 .idea
 **/__pycache__
 **/*.pyc

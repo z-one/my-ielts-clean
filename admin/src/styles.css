@@ -1,0 +1,29 @@
+:root { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: #303133; background: #f3f5f8; --ui-canvas: #f3f5f8; --ui-mask: #0006; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; }
+.sidebar-container { position: fixed; inset: 0 auto 0 0; width: var(--shell-sidebar-width, 220px); z-index: 1001; background: #17253c; transition: width .28s; display: flex; flex-direction: column; }
+.sidebar-container .el-menu { border: 0; --el-menu-bg-color: #17253c; --el-menu-text-color: #dbe3ed; --el-menu-hover-bg-color: #233650; --el-menu-active-color: #80b5ff; }
+.sidebar-container .el-menu-item.is-active { background: #233650; }
+.sidebar-container .el-scrollbar { flex: 1; }
+.sidebar-logo-container { --shell-brand-text: #fff; }
+.svg-icon { margin-right: 12px; flex-shrink: 0; }
+.main-container { margin-left: var(--shell-sidebar-width, 220px); transition: margin-left .28s; min-height: 100dvh; }
+.hideSidebar .sidebar-container { width: 54px; }
+.hideSidebar .main-container { margin-left: 54px; }
+.navbar { display: flex; align-items: center; gap: 16px; height: var(--shell-navbar-height, 58px); padding: 0 20px; background: white; border-bottom: 1px solid #e7e9ee; }
+.navbar > button:first-child { border: 0; background: transparent; padding: 10px 0; cursor: pointer; }
+.navbar .svg-icon { margin: 0; font-size: 22px; }
+.page-title { font-weight: 600; }
+.account { margin-left: auto; color: #606266; font-size: 14px; }
+.app-main { margin-top: var(--shell-navbar-height, 58px); height: calc(100dvh - var(--shell-navbar-height, 58px)); overflow: auto; padding: 24px; }
+.page-card { background: white; border-radius: 6px; padding: 22px; box-shadow: 0 1px 5px #00000005; }
+.page-card h1 { font-size: 20px; margin: 0 0 8px; }
+.page-description { color: #909399; margin: 0 0 24px; font-size: 14px; }
+.toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+.pagination-container { display: flex; justify-content: flex-end; margin-top: 20px; overflow: auto; }
+.empty-error { padding: 15px 0; }
+.mobile .main-container { margin-left: 0; }
+.mobile.hideSidebar .sidebar-container { transform: translateX(-100%); }
+@media(max-width: 640px) { .app-main { padding: 12px; } .page-card { padding: 16px; } .account { display: none; } .page-description { line-height: 1.7; } }

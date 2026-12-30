@@ -14,6 +14,8 @@
 
 ## 2. 阅读顺序与目录地图
 
+新增管理端位于 `admin/`，基于 RuoYi-FastAPI v2.1.0 Vue3 组件裁剪适配，入口为 `/admin/`。部署、初始化管理员及功能范围见 [admin/README.md](admin/README.md)，上游来源见 [admin/UPSTREAM.md](admin/UPSTREAM.md)。管理 API 位于 `backend/app/api/admin.py`，管理员独立存储与鉴权，不替换学习账号；菜单当前仅用户、邀请码和操作日志。
+
 首次进入建议依次阅读：`frontend/src/main.ts` → `frontend/src/api/index.js` → `frontend/src/services/vocabulary.js` → `frontend/src/services/sync.js` → 目标页面 → 对应后端 API、schema、model。
 
 | 路径 | 用途 |
