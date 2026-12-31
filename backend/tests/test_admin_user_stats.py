@@ -102,6 +102,38 @@ class UserStatsTests(unittest.TestCase):
         self.assertEqual(response.json()['total'], 0)
         self.assertEqual(response.json()['rows'], [])
 
+    def test_focus_filter_includes_zero_errors_and_combines_with_chapter(self):
+        self.seed()
+        with self.sessions() as db:
+            other_id = db.query(User).filter_by(username='learner2').one().id
+            db.add_all([
+                WordProgress(user_id=1, word_id=8001, chapter_name='chapter A', focus_level=2, error_count=0),
+                WordProgress(user_id=1, word_id=8002, chapter_name='chapter B', focus_level=2, error_count=4),
+                WordProgress(user_id=other_id, word_id=8003, chapter_name='chapter A', focus_level=2, error_count=9),
+            ])
+            db.commit()
+        url = '/api/admin/users/1/error-words'
+        params = {'focus_only': 'true', 'pageSize': 1}
+        self.assertEqual(self.client.get(url, params=params).status_code, 401)
+        learner = {'Authorization': 'Bearer ' + fixtures.create_access_token({'sub': '1'})}
+        self.assertEqual(self.client.get(url, params=params, headers=learner).status_code, 401)
+        result = self.client.get(url, params=params, headers=self.admin).json()
+        self.assertEqual(result['total'], 2)
+        self.assertEqual([r['word_id'] for r in result['rows']], [8002])
+        result = self.client.get(url, params={**params, 'pageNum': 2}, headers=self.admin).json()
+        self.assertEqual([r['word_id'] for r in result['rows']], [8001])
+        result = self.client.get(url, params={**params, 'chapter': 'chapter A'}, headers=self.admin).json()
+        self.assertEqual(result['total'], 1)
+        self.assertEqual([r['word_id'] for r in result['rows']], [8001])
+        result = self.client.get(url, params={'focus_only': 'false'}, headers=self.admin).json()
+        self.assertEqual(result['total'], 3)
+        self.assertNotIn(8001, [r['word_id'] for r in result['rows']])
+        response = self.client.put('/api/admin/users/1/words/8001/focus', json={'focus_level': 0}, headers=self.admin)
+        self.assertEqual(response.status_code, 200)
+        result = self.client.get(url, params={**params, 'chapter': 'chapter A'}, headers=self.admin).json()
+        self.assertEqual(result['total'], 0)
+        self.assertEqual(result['rows'], [])
+
     def test_admin_can_set_focus_and_learner_cannot(self):
         word_id = self.seed()
         self.assertEqual(self.client.put(f'/api/admin/users/1/words/{word_id}/focus', json={'focus_level': 2}).status_code, 401)

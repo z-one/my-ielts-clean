@@ -31,9 +31,16 @@
       <BarChart :items="chartItems" :unit="metric === 'accuracy' ? '%' : ''" :color="metric === 'error_count' || metric === 'error_word_count' ? '#f56c6c' : '#409eff'"
         :max-value="metric === 'accuracy' ? 100 : undefined" :loading="chapterLoading" :active-label="activeChapter" clickable @select="selectChapter" />
     </template>
-    <h2 style="margin-top:24px">拼错单词榜（按累计错误次数排序）</h2>
-    <el-alert v-if="failed" title="拼错榜加载失败，请刷新重试" type="error" :closable="false" />
-    <el-table :data="rows" v-loading="loading" empty-text="暂无拼错记录" stripe>
+    <h2 style="margin-top:24px">{{ focusOnly ? '重点词汇' : '拼错单词榜' }}（按累计错误次数排序）</h2>
+    <div class="toolbar">
+      <el-radio-group v-model="focusOnly" aria-label="词汇范围" @change="search">
+        <el-radio-button :value="false">全部错词</el-radio-button>
+        <el-radio-button :value="true">重点词汇</el-radio-button>
+      </el-radio-group>
+      <span v-if="focusOnly" class="page-description">包含未拼错的重点词，可与上方章节筛选组合使用。</span>
+    </div>
+    <el-alert v-if="failed" title="词汇列表加载失败，请刷新重试" type="error" :closable="false" />
+    <el-table :data="rows" v-loading="loading" :empty-text="focusOnly ? '暂无符合条件的重点词汇' : '暂无拼错记录'" stripe>
       <el-table-column label="单词" min-width="150"><template #default="{ row }">{{ row.word.join(' / ') }}</template></el-table-column>
       <el-table-column prop="meaning" label="释义" min-width="160" />
       <el-table-column prop="chapter_name" label="章节" min-width="150" />
@@ -68,8 +75,9 @@ const chapterFailed = ref(false)
 const chapterLoading = ref(false)
 const metric = ref('learned_words')
 const activeChapter = ref('')
+const focusOnly = ref(false)
 const setting = reactive(new Set<number>())
-const { rows, total, page, limit, loading, failed, load, search } = useTable<any>(`/users/${userId}/error-words`, () => ({ chapter: activeChapter.value }))
+const { rows, total, page, limit, loading, failed, load, search } = useTable<any>(`/users/${userId}/error-words`, () => ({ chapter: activeChapter.value, ...(focusOnly.value ? { focus_only: 'true' } : {}) }))
 async function loadSummary() {
   summaryFailed.value = false
   try { summary.value = (await request(`/users/${userId}/summary`)).data }
@@ -101,7 +109,7 @@ async function setFocus(row: any, level: number) {
   try {
     await request(`/users/${userId}/words/${row.word_id}/focus`, { method: 'PUT', body: JSON.stringify({ focus_level: level }) })
     row.focus_level = level
-    await loadChapterStats()
+    await Promise.all([loadChapterStats(), ...(focusOnly.value ? [search()] : [])])
     ElMessage.success(level === 2 ? '已设为重点，她在「重点词练习」中会优先练到' : '已取消重点')
   }
   catch { /* Request helper displays the error. */ }

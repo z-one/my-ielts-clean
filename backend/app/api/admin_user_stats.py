@@ -92,12 +92,17 @@ def chapter_stats(user_id: int, admin=Depends(get_current_admin), db: Session = 
 @router.get("/{user_id}/error-words")
 def error_words(user_id: int, pageNum: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100),
                 chapter: str = Query("", max_length=100),
+                focus_only: bool = Query(False),
                 admin=Depends(get_current_admin), db: Session = Depends(get_db)):
-    """按训练累计错误次数排序的单词榜，用于管理员辅导用户巩固。"""
+    """默认显示错词；focus_only 显示全部重点词（含未拼错词），均按累计错误次数排序。"""
     require_user(db, user_id)
     base = db.query(WordProgress, VocabularyWord).outerjoin(
         VocabularyWord, VocabularyWord.id == WordProgress.word_id
-    ).filter(WordProgress.user_id == user_id, WordProgress.error_count > 0)
+    ).filter(WordProgress.user_id == user_id)
+    if focus_only:
+        base = base.filter(WordProgress.focus_level == 2)
+    else:
+        base = base.filter(WordProgress.error_count > 0)
     if chapter:
         base = base.filter(WordProgress.chapter_name == chapter)
     total = base.count()
