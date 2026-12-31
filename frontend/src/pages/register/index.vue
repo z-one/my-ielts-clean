@@ -2,7 +2,7 @@
   <div class="flex min-h-screen items-center justify-center bg-gray-100 p-4 dark:bg-gray-900">
     <div class="mx-auto w-full max-w-md rounded-lg bg-white p-8 shadow-lg dark:bg-gray-800">
       <h1 class="mb-6 text-center text-2xl font-bold text-gray-900 dark:text-white">
-        雅思词汇真经 - 注册
+        ielts词汇真经 - 注册
       </h1>
 
       <p class="mb-4 text-sm text-gray-600 dark:text-gray-300">本站仅限邀请注册，请向管理员获取一次性邀请码。</p>

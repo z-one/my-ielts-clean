@@ -1,287 +1,99 @@
-# Docker 运维操作指南
+# 部署与日常运维
 
-## 环境说明
-- 工作目录：`/opt/my-ielts-clean`
-- 容器名称：ielts-frontend (8080), ielts-backend (8000), ielts-postgres (5432)
+## 已确认的线上环境
 
-## 拉取最新代码并重启服务
+用户已确认管理后台完成部署且可以登录。项目目录 `/opt/my-ielts-clean`，Compose 工作目录 `/opt/my-ielts-clean/docker`，配置文件为该目录的 `docker-compose.yml` 和 `.env`。学习站端口为 8080，管理后台入口为 `/admin/`；后端 8000 仅供容器内部访问。
+
+## 更新前备份数据库
+
+```bash
+umask 077
+mkdir -p "$HOME/ielts-backups"
+docker exec ielts-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$HOME/ielts-backups/ielts-$(date +%Y%m%d-%H%M%S).sql"
+```
+
+备份失败时停止后续更新。普通更新不要删除数据库卷。
+
+## 拉取代码并完整更新
 
 ```bash
 cd /opt/my-ielts-clean
-git pull
-docker compose build frontend
-docker compose up -d --no-deps frontend
-docker compose restart backend
-```
-
-## 单独操作各服务
-
-### 重启后端（代码已挂载 volume，改动自动生效）
-```bash
-docker compose restart backend
-```
-
-### 重启前端（需要重新构建）
-```bash
-docker compose build frontend
-docker compose up -d frontend
-```
-
-### 重启所有服务
-```bash
-docker compose restart
-```
-
-### 停止所有服务
-```bash
-docker compose down
-```
-
-### 启动所有服务
-```bash
-docker compose up -d
-```
-
-## 查看日志
-
-### 查看后端日志
-```bash
-docker logs -f ielts-backend --tail 50
-```
-
-### 查看前端日志
-```bash
-docker logs -f ielts-frontend --tail 50
-```
-
-### 查看数据库日志
-```bash
-docker logs -f ielts-postgres --tail 50
-```
-
-## 数据库操作
-
-### 连接数据库
-```bash
-docker exec -it ielts-postgres psql -U ielts -d ielts_db
-```
-
-### 从宿主机连接数据库（需暴露 5432 端口）
-```bash
-psql -h localhost -p 5432 -U ielts -d ielts_db
-```
-
-### 检查数据库是否就绪
-```bash
-docker exec -it ielts-postgres pg_isready -U ielts
-```
-
-### 查看数据库列表
-```bash
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "\l"
-```
-
-### 查看所有表
-```bash
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "\dt"
-```
-
-### 查看某张表结构
-```bash
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "\d table_name"
-```
-
-### 查看数据库占用大小
-```bash
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "SELECT pg_size_pretty(pg_database_size('ielts_db'));"
-```
-
-### 查看各表行数
-```bash
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "
-SELECT schemaname, relname, n_live_tup
-FROM pg_stat_user_tables
-ORDER BY n_live_tup DESC;
-"
-```
-
-### 导出数据库备份
-```bash
-docker exec ielts-postgres pg_dump -U ielts ielts_db > backup_$(date +%Y%m%d_%H%M%S).sql
-```
-
-### 恢复数据库备份
-```bash
-cat backup.sql | docker exec -i ielts-postgres psql -U ielts -d ielts_db
-```
-
-### 在容器内运行 Python 脚本
-```bash
-docker exec -it ielts-backend python backend/scripts/xxx.py --help
-```
-
-## 数据验证操作
-
-### 验证后端服务健康状态
-```bash
-# 基础健康检查
-curl -fsS http://localhost:8000/health
-
-# 查看后端启动信息
-curl -fsS http://localhost:8000/
-
-# 查看后端健康检查日志
-docker exec ielts-backend curl -fsS http://localhost:8000/health
-```
-
-### 验证数据库连接
-```bash
-# 检查 PostgreSQL 是否就绪
-docker exec -it ielts-postgres pg_isready -U ielts
-
-# 在后端容器内测试数据库连接
-docker exec -it ielts-backend python -c "
-from app.database import engine
-from sqlalchemy import text
-with engine.connect() as conn:
-    result = conn.execute(text('SELECT 1'))
-    print('数据库连接成功' if result.scalar() == 1 else '数据库连接失败')
-"
-```
-
-### 验证各表数据完整性
-```bash
-# 检查用户表数据量
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "SELECT COUNT(*) AS user_count FROM users;"
-
-# 检查章节表数据量
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "SELECT COUNT(*) AS chapter_count FROM chapters;"
-
-# 检查词汇表数据量
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "SELECT COUNT(*) AS word_count FROM words;"
-
-# 检查用户词汇表数据量
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "SELECT COUNT(*) AS vocabulary_count FROM vocabularies;"
-
-# 一键检查所有核心表数据量
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "
-SELECT 'users' AS table_name, COUNT(*) FROM users
-UNION ALL SELECT 'chapters', COUNT(*) FROM chapters
-UNION ALL SELECT 'words', COUNT(*) FROM words
-UNION ALL SELECT 'vocabularies', COUNT(*) FROM vocabularies
-UNION ALL SELECT 'settings', COUNT(*) FROM settings
-UNION ALL SELECT 'exams', COUNT(*) FROM exams;
-"
-```
-
-### 验证外键关系完整性
-```bash
-# 检查是否有孤儿词汇记录（word_id 不存在于 words 表）
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "
-SELECT COUNT(*) AS orphan_vocabularies
-FROM vocabularies v
-LEFT JOIN words w ON v.word_id = w.id
-WHERE w.id IS NULL;
-"
-
-# 检查是否有孤儿章节记录
-docker exec -it ielts-postgres psql -U ielts -d ielts_db -c "
-SELECT COUNT(*) AS orphan_chapters
-FROM chapters c
-LEFT JOIN users u ON c.user_id = u.id
-WHERE u.id IS NULL;
-"
-```
-
-### 验证 API 接口可用性
-```bash
-# 测试根接口
-curl -s http://localhost:8000/ | python -m json.tool
-
-# 测试章节接口（需替换 TOKEN）
-curl -s -H "Authorization: Bearer TOKEN" http://localhost:8000/api/chapters/ | python -m json.tool
-
-# 测试词汇接口（需替换 TOKEN）
-curl -s -H "Authorization: Bearer TOKEN" http://localhost:8000/api/words/ | python -m json.tool
-```
-
-### 验证前端服务可达性
-```bash
-curl -fsS -o /dev/null -w "HTTP状态码: %{http_code}\n" http://localhost:8080/
-```
-
-### 综合验证脚本（一键检查所有服务）
-```bash
-echo "=== 检查数据库状态 ==="
-docker exec ielts-postgres pg_isready -U ielts
-
-echo "=== 检查后端健康 ==="
-curl -fsS http://localhost:8000/health
-
-echo "=== 检查前端可达性 ==="
-curl -fsS -o /dev/null -w "前端 HTTP状态码: %{http_code}\n" http://localhost:8080/
-
-echo "=== 检查各表数据量 ==="
-docker exec ielts-postgres psql -U ielts -d ielts_db -c "
-SELECT schemaname, relname AS table_name, n_live_tup AS row_count
-FROM pg_stat_user_tables
-ORDER BY n_live_tup DESC;
-"
-
-echo "=== 所有服务状态 ==="
+git status --short
+git pull --ff-only
+cd docker
+docker compose up -d --build
 docker compose ps
 ```
 
-### 导入数据（需先进入容器）
+有本地修改或拉取冲突时先处理，不要强制覆盖。管理端随 frontend 镜像一起构建，无需另外启动 admin 容器。
+
+## 只更新学习端或管理端页面
+
 ```bash
-docker exec -it ielts-backend bash
-cd /app/backend/scripts
-
-# 导入静态词汇（先 dry-run）
-python import_static_vocabulary.py --dry-run
-
-# 正式导入
-python import_static_vocabulary.py --import-db
-
-# 导入有道词汇（raw 格式）
-python import_youdao_wordbook_raw.py --import-db --raw /app/data/youdao-wordbook-raw.json
-
-# 导入有道词汇（cleaned 格式）
-python import_youdao_wordbook_cleaned.py --import-db --cleaned /app/data/youdao-wordbook-cleaned.json
-
-# 导入 SQLite 用户数据
-python import_sqlite_user_data.py --import-db /app/data/ielts-production.db --clear-target
-
-# 同步章节
-python sync_vocabulary_chapters.py --dry-run
-python sync_vocabulary_chapters.py --import-db
+cd /opt/my-ielts-clean
+git pull --ff-only
+cd docker
+docker compose up -d --build --no-deps frontend
 ```
 
-## 清理缓存
+仅改文案、样式等前端内容时使用。后端接口也有改动时使用完整更新。
 
-### 清除前端缓存（浏览器）
-- 打开 DevTools → Application → Storage → Clear site data
-- 或按 Ctrl+Shift+Delete
+## 重启已有服务
 
-### 清除后端缓存（需重启）
 ```bash
+cd /opt/my-ielts-clean/docker
 docker compose restart backend
+# 或重启所有服务
+docker compose restart
 ```
 
-## 常见问题
+重启不重新打包前端，也不重新安装后端依赖。后端源码已挂载，修改后重启可加载；依赖变化需重新构建。
 
-### 后端启动失败
+## 修改环境变量后生效
+
+编辑 `/opt/my-ielts-clean/docker/.env` 后：
+
 ```bash
-docker logs ielts-backend
+cd /opt/my-ielts-clean/docker
+docker compose up -d --no-deps --force-recreate backend
 ```
 
-### 前端无法访问
+单纯 restart 不加载新的容器环境变量。SECRET_KEY 必须为至少32字符的随机值且不能使用示例值；已有强密钥继续保留。需要生成时运行 `openssl rand -hex 32` 并手动填入原 SECRET_KEY 行，不要重复添加配置项。密钥变化使旧登录令牌失效，但不删除数据。数据库密码变化不能仅靠编辑 .env 完成，必须同时修改数据库内账号密码。
+
+## 初始化管理员：只需创建一次
+
 ```bash
-docker logs ielts-frontend
-docker compose ps  # 查看服务状态
+docker exec -it ielts-backend python -m scripts.create_admin --username zone
 ```
 
-### 数据库连接失败
+交互输入两次密码，至少12位、最多72字节。密码输入不回显。已有管理员且能登录时无需再次执行。新表随后端启动自动创建，本次无需手动执行数据库迁移或重新导入词库。
+
+## 邀请码
+
+登录管理后台的“邀请码管理”生成、查询和作废邀请码。也可使用命令：
+
 ```bash
-docker exec -it ielts-postgres pg_isready -U ielts
+docker exec -it ielts-backend python -m scripts.create_invitation --days 7
 ```
+
+## 检查与排错
+
+```bash
+cd /opt/my-ielts-clean/docker
+docker compose ps
+docker compose logs --tail=100 backend frontend
+curl -I http://localhost:8080/admin/
+curl -fsS http://localhost:8080/health
+```
+
+后台访问 `http://服务器IP:8080/admin/`；如已有 HTTPS 域名，使用该域名的 `/admin/`。HTTP 200 后继续验证浏览器登录。health 仅证明应用进程响应，不验证数据库全部业务。
+
+## 停止和重新启动
+
+```bash
+cd /opt/my-ielts-clean/docker
+docker compose down
+docker compose up -d
+```
+
+不要加 `-v`，否则会删除数据库命名卷。回退前保留旧提交号和数据库备份，参见 [管理端部署与回退说明](../admin/README.md)。

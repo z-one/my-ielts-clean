@@ -28,7 +28,7 @@
 import logo from '@/assets/logo/logo.svg'
 
 defineProps<{ collapse: boolean }>()
-const title = '雅思学习站'
+const title = 'ielts学习站'
 </script>
 
 <style lang="scss" scoped>

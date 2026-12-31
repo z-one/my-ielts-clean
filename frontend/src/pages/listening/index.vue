@@ -26,7 +26,7 @@ const scoreTable = [
       概述
     </h3>
     <div class="mb-4">
-      <p>了解雅思听力，以及考试中的一些基本原则、技巧</p>
+      <p>了解ielts听力，以及考试中的一些基本原则、技巧</p>
       <br>
       <p>评分表</p>
       <table class="w-full text-center text-sm text-gray-500 dark:text-gray-400">

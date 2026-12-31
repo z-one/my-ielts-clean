@@ -14,19 +14,19 @@ const menus = reactive([
     label: '词汇',
     icon: 'i-carbon-chart-histogram',
     link: '/vocabulary',
-    desc: '包含雅思词汇真经内容，按场景分组',
+    desc: '包含ielts词汇真经内容，按场景分组',
   },
   {
     label: '语法',
     icon: 'i-carbon-load-balancer-vpc ',
     link: '/grammar',
-    desc: '新东方雅思语法课程，针对雅思考试设计，思维导图',
+    desc: '新东方ielts语法课程，针对ielts考试设计，思维导图',
   },
   {
     label: '听力',
     icon: 'i-carbon-headphones',
     link: '/listening',
-    desc: '听力基本概念，179 考点词同义替换和雅思王语料库',
+    desc: '听力基本概念，179 考点词同义替换和ielts王语料库',
   },
   {
     label: '口语',

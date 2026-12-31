@@ -2,7 +2,7 @@
   <div class="flex min-h-screen items-center justify-center bg-gray-100 p-4 dark:bg-gray-900">
     <div class="mx-auto w-full max-w-md rounded-lg bg-white p-8 shadow-lg dark:bg-gray-800">
       <h1 class="mb-6 text-center text-2xl font-bold text-gray-900 dark:text-white">
-        雅思词汇真经 - 登录
+        ielts词汇真经 - 登录
       </h1>
 
       <form @submit.prevent="handleLogin" class="space-y-4">

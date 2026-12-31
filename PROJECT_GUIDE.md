@@ -4,7 +4,7 @@
 
 ## 1. 项目定位
 
-这是一个个人雅思学习 Web 应用，采用前后端分离结构。核心业务是按章节、分组进行词汇拼写训练，记录学习进度、关注等级，并进行词汇考试；同时提供听力、阅读、写作、语法和口语页面。
+这是一个个人ielts学习 Web 应用，采用前后端分离结构。核心业务是按章节、分组进行词汇拼写训练，记录学习进度、关注等级，并进行词汇考试；同时提供听力、阅读、写作、语法和口语页面。
 
 - 前端：Vue 3、Vite 4、Vue Router 4、Pinia、VueUse、UnoCSS，混用 TypeScript 和 JavaScript。
 - 后端：Python、FastAPI、Pydantic 2、同步 SQLAlchemy 2、JWT 认证。

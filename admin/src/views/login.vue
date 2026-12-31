@@ -2,7 +2,7 @@
   <main class="login-page">
     <section class="login-card">
       <img src="@/assets/logo/logo.svg" alt="" width="42" height="42">
-      <h1>雅思学习站管理后台</h1>
+      <h1>ielts学习站管理后台</h1>
       <p>请使用管理员账号登录</p>
       <el-form label-position="top" @submit.prevent="login">
         <el-form-item label="管理员账号"><el-input v-model="username" autocomplete="username" maxlength="50" required /></el-form-item>

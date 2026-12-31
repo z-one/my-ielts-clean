@@ -23,7 +23,7 @@
             to="/listening/corpus"
             class="inline-block w-full rounded-r-lg bg-gray-100 p-4 text-gray-900 dark:bg-gray-700 dark:text-white"
           >
-            雅思听力王语料库
+            ielts听力王语料库
           </router-link>
         </li>
       </ul>

@@ -1393,9 +1393,9 @@ watch(
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 class="mb-1 text-lg font-bold text-gray-900 sm:text-xl dark:text-white">
-              雅思词汇真经
+              ielts词汇真经
             </h3>
-            <span class="text-sm font-normal text-gray-500 sm:text-base dark:text-gray-400">涵盖雅思必备核心词，逻辑词群记忆法</span>
+            <span class="text-sm font-normal text-gray-500 sm:text-base dark:text-gray-400">涵盖ielts必备核心词，逻辑词群记忆法</span>
           </div>
         </div>
         <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">

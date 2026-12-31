@@ -20,8 +20,8 @@
         视频配套讲义：
         <a
           class="truncate text-sm font-normal text-primary-700 dark:text-primary-500 hover:underline"
-          href="grammar/雅思基础语法配套课程讲义.pdf" download="雅思基础语法配套课程讲义.pdf"
-        >雅思基础语法配套课程讲义.pdf</a>
+          href="grammar/ielts基础语法配套课程讲义.pdf" download="ielts基础语法配套课程讲义.pdf"
+        >ielts基础语法配套课程讲义.pdf</a>
       </div>
 
       <h3 class="mb-4 text-xl font-semibold dark:text-white">
@@ -1043,7 +1043,7 @@
                   <text
                     id="kity_text_22" text-rendering="inherit" font-size="24" dy=".8em" y="2710.699999809265"
                     x="32.5"
-                  >雅思语法</text>
+                  >ielts语法</text>
                 </g>
               </g>
               <g id="kity_g_12">

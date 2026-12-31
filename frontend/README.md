@@ -23,7 +23,7 @@
 
 ## 概述
 
-雅思备考资料，包含词汇、语法、听说读写最出名的一些内容
+ielts备考资料，包含词汇、语法、听说读写最出名的一些内容
 
 - [x] 词汇练习模式
 
@@ -31,9 +31,9 @@
 
 ### 词汇
 
-雅思词汇真经（刘洪波橙色的那本）
+ielts词汇真经（刘洪波橙色的那本）
 
-- 雅思核心词汇
+- ielts核心词汇
 - 逻辑词群记忆法
 - 原书音频
 
@@ -55,7 +55,7 @@
 
 ### 语法
 
-新东方雅思语法
+新东方ielts语法
 
 - 视频
 - 讲义
@@ -69,11 +69,11 @@
 
 ### 听力
 
-了解雅思听力，以及考试中的一些基本原则、技巧
+了解ielts听力，以及考试中的一些基本原则、技巧
 
 - 基本概念和应试技巧
 - 听力 179 考点词
-- [WIP] 雅思听力王语料库
+- [WIP] ielts听力王语料库
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="public/screenshot/screenshot-listening-dark.png">
@@ -100,7 +100,7 @@ TODO
 
 写作相关内容，从基础开始
 
-- 顾家北手把手教你雅思写作 V6.0 —— 100 句翻译练习
+- 顾家北手把手教你ielts写作 V6.0 —— 100 句翻译练习
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="public/screenshot/screenshot-writing-dark.png">

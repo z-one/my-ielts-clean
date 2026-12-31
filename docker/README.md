@@ -1,5 +1,7 @@
 # Docker Production Deployment
 
+日常操作请优先使用 [部署与运维命令](OPERATIONS.md)，其中包含当前服务器目录、管理后台部署、管理员初始化、更新与重启命令。
+
 This directory contains the production Docker deployment for the IELTS app.
 
 ## First-time setup
