@@ -71,6 +71,15 @@ class VocabularyWordResponse(VocabularyWordBase):
         from_attributes = True
 
 
+class ImportantVocabularyWordResponse(VocabularyWordResponse):
+    spell_value: str = ""
+    spell_error: bool = False
+    correct_count: int = 0
+    error_count: int = 0
+    show_source: bool = False
+    focus_level: int = 2
+
+
 class CustomVocabularyWordResponse(BaseModel):
     word: VocabularyWordResponse
     already_exists: bool = False

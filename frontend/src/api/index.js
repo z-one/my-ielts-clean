@@ -152,6 +152,7 @@ export const wordsAPI = {
 
 // 词库 API
 export const vocabularyAPI = {
+  getImportantWords: () => get('/api/vocabulary/important-words'),
   getChapters: () => get('/api/vocabulary/chapters'),
   getChapterDetails: (source) => get(`/api/vocabulary/chapter-details${source ? `?source=${encodeURIComponent(source)}` : ''}`),
   getWords: (params = {}) => {

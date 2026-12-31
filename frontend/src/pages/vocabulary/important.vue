@@ -1,7 +1,7 @@
 <!-- eslint-disable eslint-comments/no-unlimited-disable -->
 <script setup>
-import { syncWordProgress } from '../../services/sync'
-import { loadBackendVocabulary } from '../../services/vocabulary'
+import { wordsAPI } from '../../api'
+import { loadImportantVocabulary } from '../../services/vocabulary'
 import { useAuthStore } from '~/stores/auth'
 
 const authStore = useAuthStore()
@@ -19,52 +19,33 @@ const wordHasInputMap = reactive(new Map())
 
 const trainingStats = ref('')
 const loaded = ref(false)
-const refVocabulary = shallowReactive({})
+const loadError = ref('')
+const saveError = ref('')
+const allImportantWords = ref([])
+const pendingSaves = new Map()
 let audio = null
 
-function replaceVocabulary(nextVocabulary) {
-  for (const key of Object.keys(refVocabulary))
-    delete refVocabulary[key]
-  Object.assign(refVocabulary, nextVocabulary)
-}
-
-async function loadVocabularyData() {
-  const result = await loadBackendVocabulary({ includeProgress: authStore.isAuthenticated })
-  if (Object.keys(result.vocabulary).length > 0)
-    replaceVocabulary(result.vocabulary)
-}
-
-// 从后端获取所有重点单词（focusLevel === 2）
-const allImportantWords = ref([])
-
-// 加载重点单词数据
 async function loadImportantWords() {
   loaded.value = false
-  const importantWords = []
-  const chapters = Object.keys(refVocabulary)
-
-  for (const chapter of chapters) {
-    const words = refVocabulary[chapter]?.words || []
-    for (const group of words) {
-      for (const item of group) {
-        if (item.focusLevel === 2) {
-          importantWords.push(item)
-          // 保存章节信息到原始对象中
-          item.chapterName = chapter
-        }
-      }
+  loadError.value = ''
+  try {
+    const words = authStore.isAuthenticated ? await loadImportantVocabulary() : []
+    for (let i = words.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[words[i], words[j]] = [words[j], words[i]]
     }
+    wordShowSourceMap.clear()
+    for (const item of words)
+      wordShowSourceMap.set(item.id, item.showSource)
+    allImportantWords.value = words
   }
-
-  // 打乱顺序
-  for (let i = importantWords.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[importantWords[i], importantWords[j]] = [importantWords[j], importantWords[i]]
+  catch (error) {
+    loadError.value = '重点词加载失败，请重试'
+    console.error('重点词加载失败:', error)
   }
-
-  allImportantWords.value = importantWords
-  loaded.value = true
-  console.log('加载了', importantWords.length, '个重点单词')
+  finally {
+    loaded.value = true
+  }
 }
 
 function isErrorProneWord(item) {
@@ -103,63 +84,23 @@ const totalPages = computed(() => {
   return Math.ceil(filteredImportantWords.value.length / wordsPerPage.value)
 })
 
-// 加载进度
-async function loadProgress() {
-  if (!authStore.isAuthenticated) {
-    loaded.value = true
+// 同一个词的修改按顺序提交，避免旧请求晚到覆盖新进度。
+function saveProgress(item, changes) {
+  if (!authStore.isAuthenticated)
     return
-  }
-
-  try {
-    for (const chapter of Object.values(refVocabulary)) {
-      for (const group of chapter.words || []) {
-        for (const item of group)
-          wordShowSourceMap.set(item.id, item.showSource || false)
-      }
-    }
-    // 加载完进度后，重新构建重点单词列表
-    await loadImportantWords()
-  }
-  catch (error) {
-    console.error('从后端加载进度失败:', error)
-    await loadImportantWords()
-  }
-}
-
-// 保存进度
-async function saveProgress() {
-  if (!authStore.isAuthenticated) {
-    return
-  }
-
-  const chapters = Object.keys(refVocabulary)
-
-  for (const chapter of chapters) {
-    const words = refVocabulary[chapter]?.words || []
-    const chapterProgress = {
-      chapter,
-      words: {},
-    }
-
-    for (const group of words) {
-      for (const item of group) {
-        chapterProgress.words[item.id] = {
-          spellValue: item.spellValue || '',
-          spellError: item.spellError || false,
-          correctCount: item.correctCount || 0,
-          errorCount: item.errorCount || 0,
-          showSource: wordShowSourceMap.get(item.id) || false,
-        }
-      }
-    }
-
-    try {
-      await syncWordProgress(chapter, chapterProgress)
-    }
-    catch (error) {
-      console.error(`同步章节 "${chapter}" 的单词进度失败:`, error)
-    }
-  }
+  const payload = { chapter_name: item.chapterName, ...changes }
+  const previous = pendingSaves.get(item.id) || Promise.resolve()
+  const pending = previous.then(() => wordsAPI.updateProgress(item.id, payload))
+    .catch((error) => {
+      saveError.value = '有练习进度保存失败，请检查网络后重试操作'
+      console.error('保存单词进度失败:', error)
+    })
+    .finally(() => {
+      if (pendingSaves.get(item.id) === pending)
+        pendingSaves.delete(item.id)
+    })
+  pendingSaves.set(item.id, pending)
+  return pending
 }
 
 // 切换显示原词
@@ -167,7 +108,7 @@ function toggleShowSource(item) {
   const currentValue = wordShowSourceMap.get(item.id) || false
   wordShowSourceMap.set(item.id, !currentValue)
   item.showSource = !currentValue
-  saveProgress()
+  saveProgress(item, { show_source: item.showSource })
 }
 
 // 是否显示原词
@@ -245,7 +186,12 @@ function checkSpell(item, inputEl) {
     item.errorCount = (item.errorCount || 0) + 1
   }
 
-  saveProgress()
+  saveProgress(item, {
+    spell_value: item.spellValue || '',
+    spell_error: item.spellError,
+    correct_count: item.correctCount || 0,
+    error_count: item.errorCount || 0,
+  })
 }
 
 // 播放单词音频
@@ -363,7 +309,7 @@ function removeSingleWord(item) {
   item.spellError = false
   wordHasInputMap.delete(item.id)
   item.spellValue = ''
-  saveProgress()
+  saveProgress(item, { spell_value: '', spell_error: false })
 }
 
 // 计算统计信息
@@ -430,6 +376,10 @@ watch([isHideMastered, isOnlyErrorProne], () => {
   currentPage.value = 1
 })
 
+watch(totalPages, (pages) => {
+  currentPage.value = Math.min(currentPage.value, Math.max(1, pages))
+})
+
 watch(wordsPerPage, (newVal) => {
   localStorage.setItem('important_words_per_page', newVal.toString())
   currentPage.value = 1
@@ -449,7 +399,7 @@ watch([isTrainingModel], () => {
 
 onMounted(async () => {
   loaded.value = false
-  await loadVocabularyData()
+  await loadImportantWords()
 
   // 初始化语音合成（需要用户交互后才能使用）
   if ('speechSynthesis' in window) {
@@ -461,12 +411,6 @@ onMounted(async () => {
     console.log('浏览器不支持语音合成')
   }
 
-  if (authStore.isAuthenticated) {
-    await loadProgress()
-  }
-  else {
-    await loadImportantWords()
-  }
   updateStats()
   watch(allImportantWords, updateStats, { deep: true })
   // 练习模式下自动聚焦第一个输入框
@@ -489,6 +433,12 @@ onMounted(async () => {
         {{ trainingStats }}
       </p>
     </div>
+
+    <div v-if="loadError" role="alert" class="mb-4 text-red-600">
+      {{ loadError }}
+      <button class="ml-2 underline" @click="loadImportantWords">重试</button>
+    </div>
+    <p v-if="saveError" role="alert" class="mb-4 text-red-600">{{ saveError }}</p>
 
     <!-- 控制面板 -->
     <div class="mb-6 rounded-lg bg-white p-4 shadow dark:bg-gray-800">
@@ -623,6 +573,7 @@ onMounted(async () => {
                 />
                 <input
                   :id="item.id"
+                  :value="item.spellValue"
                   autocomplete="off"
                   placeholder="请输入单词"
                   :class="getInputStyleClass(item)"
@@ -713,7 +664,7 @@ onMounted(async () => {
     </div>
 
     <!-- 如果没有重点单词 -->
-    <div v-if="loaded && currentWords.length === 0" class="rounded-lg bg-yellow-50 p-8 text-center dark:bg-yellow-900/20">
+    <div v-if="loaded && !loadError && currentWords.length === 0" class="rounded-lg bg-yellow-50 p-8 text-center dark:bg-yellow-900/20">
       <p class="text-lg text-gray-700 dark:text-gray-300">
         还没有重点单词！
       </p>

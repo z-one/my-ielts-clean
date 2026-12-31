@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_current_user, get_optional_current_user
 from app.database import get_db
 from app.models.vocabulary import VocabularyChapter, VocabularyWord
+from app.models.word import WordProgress
 from app.schemas.vocabulary import (
+    ImportantVocabularyWordResponse,
     CustomVocabularyWordCreate,
     CustomVocabularyWordResponse,
     VocabularyChapterResponse,
@@ -137,6 +139,34 @@ def get_words(
         query = query.filter(VocabularyWord.source == source)
     words = query.order_by(VocabularyWord.id.asc()).all()
     return [serialize_word(word) for word in words]
+
+
+@router.get("/important-words", response_model=List[ImportantVocabularyWordResponse])
+def get_important_words(
+    current_user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """只查询当前用户的重点词，同时返回练习进度。"""
+    rows = visible_words_query(db, current_user).join(
+        WordProgress,
+        (WordProgress.word_id == VocabularyWord.id)
+        & (WordProgress.chapter_name == VocabularyWord.chapter_name),
+    ).filter(
+        WordProgress.user_id == current_user.id,
+        WordProgress.focus_level == 2,
+    ).add_entity(WordProgress).order_by(VocabularyWord.id.asc()).all()
+    return [
+        ImportantVocabularyWordResponse(
+            **serialize_word(word).model_dump(),
+            spell_value=progress.spell_value or "",
+            spell_error=bool(progress.spell_error),
+            correct_count=progress.correct_count or 0,
+            error_count=progress.error_count or 0,
+            show_source=bool(progress.show_source),
+            focus_level=progress.focus_level,
+        )
+        for word, progress in rows
+    ]
 
 
 @router.get("/search", response_model=List[VocabularyWordResponse])

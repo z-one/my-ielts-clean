@@ -76,7 +76,7 @@
 
 主训练页先调用 `loadChapterDetailsWithCache()` 获取目录，再按选择的章节调用 `loadChapterWords()`，最后合并该章用户进度；并非启动即请求全量词汇。
 
-`loadBackendVocabulary()` 是另一条加载路径：未传章节时会按目录请求所有章节，合并进度；失败时返回静态 `pages/vocabulary/vocabulary.js` 的克隆，并标记 `fromFallback: true`。考试、重点词页面使用此服务。主训练页直接使用分章加载函数，不能假设它也有同样的静态兜底。
+`loadBackendVocabulary()` 是另一条加载路径：未传章节时会按目录请求所有章节，合并进度；失败时返回静态 `pages/vocabulary/vocabulary.js` 的克隆，并标记 `fromFallback: true`。考试页面使用此服务。重点词页面使用 `loadImportantVocabulary()`，通过 `/api/vocabulary/important-words` 一次获取当前用户可见的重点词及进度，不加载全量词库；练习修改调用单词 PUT 接口，仅提交当前词的变更字段，同一词的保存串行执行。主训练页直接使用分章加载函数，不能假设它也有同样的静态兜底。
 
 | localStorage 键 | 用途 |
 | --- | --- |

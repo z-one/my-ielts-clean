@@ -390,3 +390,9 @@ export async function createBackendCustomWords({ words, pos, meaning, example })
 }
 
 export { CUSTOM_CHAPTER_NAME }
+
+// 重点词和进度一次返回，不经过全量词库、目录或内容缓存。
+export async function loadImportantVocabulary() {
+  const words = await vocabularyAPI.getImportantWords()
+  return words.map(item => ({ ...normalizeBackendWord(item), ...normalizeWordProgress(item) }))
+}
