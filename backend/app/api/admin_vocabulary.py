@@ -58,6 +58,27 @@ def listing(pageNum: int = Query(1, ge=1), pageSize: int = Query(10, ge=1, le=10
     return ok(total=total, rows=[{**serialize_word(w).model_dump(), "sort_order": (db.get(VocabularyWordOrder, w.id).sort_order if db.get(VocabularyWordOrder, w.id) else 0)} for w in rows])
 
 
+@router.get("/chapter-options")
+def chapter_options(admin=Depends(get_current_admin), db: Session = Depends(get_db)):
+    """词条筛选用的章节选项，按来源分组，仅列出实际存在词条的章节。"""
+    groups = db.query(
+        VocabularyWord.source,
+        VocabularyWord.chapter_name,
+        func.count(VocabularyWord.id).label("word_count"),
+    ).group_by(VocabularyWord.source, VocabularyWord.chapter_name).all()
+    catalog = {(c.source, c.chapter_name): c for c in db.query(VocabularyChapter).all()}
+    source_order = {"system": 0, "youdao": 1, "custom": 2}
+    items = [{
+        "source": s,
+        "chapter_name": name,
+        "label": catalog[(s, name)].label if (s, name) in catalog and catalog[(s, name)].label else name,
+        "sort_order": catalog[(s, name)].sort_order if (s, name) in catalog else 0,
+        "word_count": count,
+    } for s, name, count in groups]
+    items.sort(key=lambda r: (source_order.get(r["source"], 9), r["sort_order"], r["chapter_name"]))
+    return ok(rows=items)
+
+
 @router.post("")
 def create(body: PublicWordInput, admin=Depends(get_current_admin), db: Session = Depends(get_db)):
     lock_catalog(db)

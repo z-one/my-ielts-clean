@@ -4,8 +4,10 @@
     <div class="toolbar"><router-link to="/ielts/catalog"><el-button>章节与分组</el-button></router-link><router-link to="/ielts/transfer"><el-button>导入与导出</el-button></router-link></div>
     <form class="toolbar" @submit.prevent="search">
       <el-input v-model="keyword" placeholder="单词 / 释义" style="width:220px" maxlength="100" />
-      <el-input v-model="chapter" placeholder="章节名称（精确匹配）" style="width:220px" maxlength="100" />
-      <el-select v-model="source" placeholder="全部来源" clearable style="width:140px"><el-option label="系统词" value="system" /><el-option label="有道词" value="youdao" /><el-option label="个人词" value="custom" /></el-select>
+      <el-select v-model="source" placeholder="全部来源" clearable style="width:140px" @change="onSourceChange"><el-option label="系统词" value="system" /><el-option label="有道词" value="youdao" /><el-option label="个人词" value="custom" /></el-select>
+      <el-select v-model="chapter" placeholder="全部章节（按来源联动）" clearable filterable style="width:280px" @change="search">
+        <el-option v-for="opt in filteredChapters" :key="opt.source + ':' + opt.chapter_name" :label="chapterLabel(opt)" :value="opt.chapter_name" />
+      </el-select>
       <el-input v-model="owner" placeholder="归属用户ID（可选）" style="width:180px" />
       <el-button native-type="submit">搜索</el-button><el-button type="primary" @click="open()">新增词条</el-button>
       <el-button type="danger" :disabled="!selected.length || deleting" @click="batchRemove">批量删除（{{ selected.length }}）</el-button>
@@ -34,18 +36,32 @@
   </section>
 </template>
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import Pagination from '@/components/Pagination/index.vue'
 import { useTable } from '@/composables/useTable'
 import { request } from '@/utils/request'
 const keyword = ref(''), chapter = ref(''), source = ref(''), owner = ref('')
+const chapterOptions = ref<any[]>([])
+const sourceLabels: Record<string, string> = { system: '系统词', youdao: '有道词', custom: '个人词' }
+const filteredChapters = computed(() => source.value ? chapterOptions.value.filter(o => o.source === source.value) : chapterOptions.value)
+function chapterLabel(opt: any) {
+  const name = opt.label && opt.label !== opt.chapter_name ? `${opt.chapter_name}（${opt.label}）` : opt.chapter_name
+  return `${source.value ? '' : (sourceLabels[opt.source] || opt.source) + ' · '}${name}（${opt.word_count}）`
+}
+async function loadChapterOptions() {
+  try { chapterOptions.value = (await request('/vocabulary/chapter-options')).rows || [] } catch { chapterOptions.value = [] }
+}
+function onSourceChange() {
+  chapter.value = ''
+  search()
+}
 const selected = ref<number[]>([]), deleting = ref(false)
 const { rows, total, page, limit, loading, failed, load, search } = useTable('/vocabulary/list', () => ({keyword: keyword.value, chapter: chapter.value, source:source.value,...(owner.value ? {owner:owner.value} : {})}))
 const visible = ref(false), saving = ref(false), editing = ref<number | null>(null), variants = ref('')
 const form = ref<Record<string, any>>({})
 const fields = [{key:'pos',label:'词性'},{key:'meaning',label:'释义'},{key:'example',label:'例句'},{key:'extra',label:'补充'},{key:'metadata',label:'元数据'}]
-onMounted(load)
+onMounted(() => { load(); loadChapterOptions() })
 function open(row?: any) {
   editing.value = row?.id ?? null
   form.value = row ? {...row} : {source:source.value || 'system',user_id:null,sort_order:0,chapter_name:chapter.value,group_name:'',pos:'',meaning:'',example:'',extra:'',metadata:''}
@@ -59,17 +75,17 @@ async function save() {
   saving.value = true
   try {
     await request(editing.value ? `/vocabulary/${editing.value}` : '/vocabulary', {method: editing.value ? 'PUT':'POST', body:JSON.stringify({...form.value,user_id:form.value.source === 'custom' ? form.value.user_id : null,word:words,word_variants:words})})
-    visible.value = false; ElMessage.success('已保存'); await load()
+    visible.value = false; ElMessage.success('已保存'); await Promise.all([load(), loadChapterOptions()])
   } catch {} finally { saving.value = false }
 }
 async function remove(id: number) {
   try { await ElMessageBox.confirm('删除词条同时清理对应学习进度，确定删除？','确认删除',{type:'warning'}) } catch {return}
-  try {await request(`/vocabulary/${id}`,{method:'DELETE'}); await load()} catch {}
+  try {await request(`/vocabulary/${id}`,{method:'DELETE'}); await Promise.all([load(), loadChapterOptions()])} catch {}
 }
 async function batchRemove() {
   if (deleting.value) return
   try {await ElMessageBox.confirm(`确认删除选中的${selected.value.length}个词条及其单词进度？`,'批量删除',{type:'warning'})} catch {return}
   deleting.value = true
-  try {await request('/vocabulary/batch-delete',{method:'POST',body:JSON.stringify({ids:selected.value})}); selected.value=[]; await load()} catch {} finally {deleting.value=false}
+  try {await request('/vocabulary/batch-delete',{method:'POST',body:JSON.stringify({ids:selected.value})}); selected.value=[]; await Promise.all([load(), loadChapterOptions()])} catch {} finally {deleting.value=false}
 }
 </script>

@@ -71,3 +71,27 @@ class VocabularyManagementTests(unittest.TestCase):
         for method in ('put','delete'):
             response = getattr(self.client,method)('/api/admin/vocabulary/1',headers=self.learner,**({'json':self.body()} if method=='put' else {}))
             self.assertEqual(response.status_code,401)
+
+    def test_chapter_options_grouped_by_source_and_live_words(self):
+        admin = self.admin_headers()
+        self.assertEqual(self.client.get('/api/admin/vocabulary/chapter-options', headers=self.learner).status_code, 401)
+        # Empty database has no chapter options.
+        self.assertEqual(self.client.get('/api/admin/vocabulary/chapter-options', headers=admin).json()['rows'], [])
+        created = []
+        for source, chapter, extra in (
+            ('system', 'A chapter', {}),
+            ('system', 'A chapter', {}),
+            ('youdao', 'B chapter', {}),
+            ('custom', 'C chapter', {'user_id': 1}),
+        ):
+            result = self.client.post('/api/admin/vocabulary', headers=admin, json={**self.body('w'), 'source': source, 'chapter_name': chapter, **extra})
+            self.assertEqual(result.status_code, 200, result.text)
+            created.append(result.json()['data']['id'])
+        rows = self.client.get('/api/admin/vocabulary/chapter-options', headers=admin).json()['rows']
+        self.assertEqual([(r['source'], r['chapter_name'], r['word_count']) for r in rows], [
+            ('system', 'A chapter', 2), ('youdao', 'B chapter', 1), ('custom', 'C chapter', 1),
+        ])
+        # Deleting the last word of a chapter removes that option.
+        self.assertEqual(self.client.delete(f'/api/admin/vocabulary/{created[3]}', headers=admin).status_code, 200)
+        rows = self.client.get('/api/admin/vocabulary/chapter-options', headers=admin).json()['rows']
+        self.assertNotIn('custom', [r['source'] for r in rows])
