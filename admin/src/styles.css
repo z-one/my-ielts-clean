@@ -26,4 +26,7 @@ button { font: inherit; }
 .empty-error { padding: 15px 0; }
 .mobile .main-container { margin-left: 0; }
 .mobile.hideSidebar .sidebar-container { transform: translateX(-100%); }
+/* 章节联动下拉：固定在下方并限制宽度，长选项省略而非把面板撑宽推走 */
+.chapter-select-popper { max-width: min(420px, 90vw); }
+.chapter-select-popper .el-select-dropdown__item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 20px; }
 @media(max-width: 640px) { .app-main { padding: 12px; } .page-card { padding: 16px; } .account { display: none; } .page-description { line-height: 1.7; } }

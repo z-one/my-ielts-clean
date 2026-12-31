@@ -1,11 +1,12 @@
 <template>
   <section class="page-card">
     <h1>词条管理</h1><p class="page-description">管理公共词和个人自定义词。管理员操作不消耗用户每天10次的个人维护额度。</p>
-    <div class="toolbar"><router-link to="/ielts/catalog"><el-button>章节与分组</el-button></router-link><router-link to="/ielts/transfer"><el-button>导入与导出</el-button></router-link></div>
+    <div class="toolbar"><router-link to="/ielts/catalog"><el-button>章节与分组</el-button></router-link><router-link to="/ielts/vocabulary-stats"><el-button>章节词量统计</el-button></router-link><router-link to="/ielts/transfer"><el-button>导入与导出</el-button></router-link></div>
     <form class="toolbar" @submit.prevent="search">
       <el-input v-model="keyword" placeholder="单词 / 释义" style="width:220px" maxlength="100" />
       <el-select v-model="source" placeholder="全部来源" clearable style="width:140px" @change="onSourceChange"><el-option label="系统词" value="system" /><el-option label="有道词" value="youdao" /><el-option label="个人词" value="custom" /></el-select>
-      <el-select v-model="chapter" placeholder="全部章节（按来源联动）" clearable filterable style="width:280px" @change="search">
+      <el-select v-model="chapter" placeholder="全部章节（按来源联动）" clearable filterable style="width:280px"
+        placement="bottom-start" :popper-options="chapterPopperOptions" popper-class="chapter-select-popper" @change="search">
         <el-option v-for="opt in filteredChapters" :key="opt.source + ':' + opt.chapter_name" :label="chapterLabel(opt)" :value="opt.chapter_name" />
       </el-select>
       <el-input v-model="owner" placeholder="归属用户ID（可选）" style="width:180px" />
@@ -36,13 +37,17 @@
   </section>
 </template>
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import Pagination from '@/components/Pagination/index.vue'
 import { useTable } from '@/composables/useTable'
 import { request } from '@/utils/request'
+const route = useRoute()
 const keyword = ref(''), chapter = ref(''), source = ref(''), owner = ref('')
 const chapterOptions = ref<any[]>([])
+// 下拉始终固定在下方，禁止 popper 因空间不足翻转/平移到右上角。
+const chapterPopperOptions = { modifiers: [{ name: 'flip', enabled: false }, { name: 'preventOverflow', options: { altAxis: false, padding: 8 } }] }
 const sourceLabels: Record<string, string> = { system: '系统词', youdao: '有道词', custom: '个人词' }
 const filteredChapters = computed(() => source.value ? chapterOptions.value.filter(o => o.source === source.value) : chapterOptions.value)
 function chapterLabel(opt: any) {
@@ -61,7 +66,12 @@ const { rows, total, page, limit, loading, failed, load, search } = useTable('/v
 const visible = ref(false), saving = ref(false), editing = ref<number | null>(null), variants = ref('')
 const form = ref<Record<string, any>>({})
 const fields = [{key:'pos',label:'词性'},{key:'meaning',label:'释义'},{key:'example',label:'例句'},{key:'extra',label:'补充'},{key:'metadata',label:'元数据'}]
-onMounted(() => { load(); loadChapterOptions() })
+function applyQuery() {
+  source.value = String(route.query.source || '')
+  chapter.value = String(route.query.chapter || '')
+}
+onMounted(() => { applyQuery(); load(); loadChapterOptions() })
+watch(() => route.query, () => { applyQuery(); search() })
 function open(row?: any) {
   editing.value = row?.id ?? null
   form.value = row ? {...row} : {source:source.value || 'system',user_id:null,sort_order:0,chapter_name:chapter.value,group_name:'',pos:'',meaning:'',example:'',extra:'',metadata:''}

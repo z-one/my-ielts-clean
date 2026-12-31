@@ -14,7 +14,24 @@
       <el-descriptions-item label="最近练习">{{ summary.last_active || '-' }}</el-descriptions-item>
       <el-descriptions-item label="最近登录">{{ summary.last_login || '-' }}</el-descriptions-item>
     </el-descriptions>
-    <h2>拼错单词榜（按累计错误次数排序）</h2>
+    <h2>章节学习汇总</h2>
+    <el-alert v-if="chapterFailed" title="章节汇总加载失败，请刷新重试" type="error" :closable="false" />
+    <template v-else>
+      <div class="toolbar">
+        <el-radio-group v-model="metric" size="small">
+          <el-radio-button value="learned_words">学习词数</el-radio-button>
+          <el-radio-button value="correct_count">累计正确</el-radio-button>
+          <el-radio-button value="error_count">累计错误</el-radio-button>
+          <el-radio-button value="accuracy">正确率</el-radio-button>
+          <el-radio-button value="error_word_count">错过词数</el-radio-button>
+          <el-radio-button value="focus_count">重点词数</el-radio-button>
+        </el-radio-group>
+        <el-tag v-if="activeChapter" closable type="info" @close="selectChapter('')">章节：{{ activeChapter }}（点击关闭恢复全部）</el-tag>
+      </div>
+      <BarChart :items="chartItems" :unit="metric === 'accuracy' ? '%' : ''" :color="metric === 'error_count' || metric === 'error_word_count' ? '#f56c6c' : '#409eff'"
+        :max-value="metric === 'accuracy' ? 100 : undefined" :loading="chapterLoading" :active-label="activeChapter" clickable @select="selectChapter" />
+    </template>
+    <h2 style="margin-top:24px">拼错单词榜（按累计错误次数排序）</h2>
     <el-alert v-if="failed" title="拼错榜加载失败，请刷新重试" type="error" :closable="false" />
     <el-table :data="rows" v-loading="loading" empty-text="暂无拼错记录" stripe>
       <el-table-column label="单词" min-width="150"><template #default="{ row }">{{ row.word.join(' / ') }}</template></el-table-column>
@@ -37,6 +54,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import Pagination from '@/components/Pagination/index.vue'
+import BarChart, { type BarItem } from '@/components/BarChart.vue'
 import { useTable } from '@/composables/useTable'
 import { request } from '@/utils/request'
 const route = useRoute()
@@ -45,24 +63,49 @@ const userId = Number(route.query.userId)
 const userName = computed(() => String(route.query.name || `用户${userId}`))
 const summary = ref<any>(null)
 const summaryFailed = ref(false)
+const chapterStats = ref<any[]>([])
+const chapterFailed = ref(false)
+const chapterLoading = ref(false)
+const metric = ref('learned_words')
+const activeChapter = ref('')
 const setting = reactive(new Set<number>())
-const { rows, total, page, limit, loading, failed, load } = useTable<any>(`/users/${userId}/error-words`)
+const { rows, total, page, limit, loading, failed, load, search } = useTable<any>(`/users/${userId}/error-words`, () => ({ chapter: activeChapter.value }))
 async function loadSummary() {
   summaryFailed.value = false
   try { summary.value = (await request(`/users/${userId}/summary`)).data }
   catch { summaryFailed.value = true }
 }
-function reload() { loadSummary(); load() }
+async function loadChapterStats() {
+  chapterFailed.value = false
+  chapterLoading.value = true
+  try { chapterStats.value = (await request(`/users/${userId}/chapter-stats`)).rows || [] }
+  catch { chapterFailed.value = true; chapterStats.value = [] }
+  finally { chapterLoading.value = false }
+}
+const chartItems = computed<BarItem[]>(() => chapterStats.value.map((row: any) => {
+  const value = row[metric.value]
+  return {
+    label: row.chapter_name,
+    value: value ?? null,
+    extra: `学习${row.learned_words}词 · 正确${row.correct_count} · 错误${row.error_count} · 正确率${row.accuracy === null ? '-' : row.accuracy + '%'} · 重点${row.focus_count}`,
+  }
+}).sort((a, b) => (b.value ?? -1) - (a.value ?? -1)))
+function selectChapter(label: string) {
+  activeChapter.value = activeChapter.value === label ? '' : label
+  search()
+}
+function reload() { loadSummary(); loadChapterStats(); load() }
 async function setFocus(row: any, level: number) {
   if (setting.has(row.word_id)) return
   setting.add(row.word_id)
   try {
     await request(`/users/${userId}/words/${row.word_id}/focus`, { method: 'PUT', body: JSON.stringify({ focus_level: level }) })
     row.focus_level = level
+    await loadChapterStats()
     ElMessage.success(level === 2 ? '已设为重点，她在「重点词练习」中会优先练到' : '已取消重点')
   }
   catch { /* Request helper displays the error. */ }
   finally { setting.delete(row.word_id) }
 }
-onMounted(() => { if (userId) { loadSummary(); load() } else summaryFailed.value = true })
+onMounted(() => { if (userId) { loadSummary(); loadChapterStats(); load() } else { summaryFailed.value = true; chapterFailed.value = true } })
 </script>

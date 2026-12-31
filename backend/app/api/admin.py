@@ -90,6 +90,7 @@ def get_routers(admin: AdminAccount = Depends(get_current_admin)):
         "alwaysShow": True, "meta": {"title": "学习站管理", "icon": "system"},
         "children": [
             {"name": "IeltsVocabulary", "path": "vocabulary", "component": "ielts/vocabulary/index", "meta": {"title": "词条管理", "icon": "edit"}},
+            {"name": "IeltsVocabularyStats", "path": "vocabulary-stats", "component": "ielts/vocabulary/Stats", "meta": {"title": "章节词量统计", "icon": "chart"}},
             {"name": "IeltsCatalog", "path": "catalog", "component": "ielts/vocabulary/Catalog", "meta": {"title": "章节与分组", "icon": "edit"}},
             {"name": "IeltsTransfer", "path": "transfer", "component": "ielts/vocabulary/Transfer", "meta": {"title": "词库导入导出", "icon": "edit"}},
             {"name": "IeltsUsers", "path": "users", "component": "ielts/users/index", "meta": {"title": "用户管理", "icon": "user"}},

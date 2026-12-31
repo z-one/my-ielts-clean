@@ -1,7 +1,7 @@
 """Per-user learning statistics and error-word ranking for the admin console."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.core.admin import get_current_admin
@@ -60,14 +60,46 @@ def learning_summary(user_id: int, admin=Depends(get_current_admin), db: Session
     })
 
 
+@router.get("/{user_id}/chapter-stats")
+def chapter_stats(user_id: int, admin=Depends(get_current_admin), db: Session = Depends(get_db)):
+    """按章节汇总该用户的学习情况，用于学习情况页的章节切分汇总图。"""
+    require_user(db, user_id)
+    groups = db.query(
+        WordProgress.chapter_name,
+        func.count(func.distinct(WordProgress.word_id)).label("learned_words"),
+        func.coalesce(func.sum(WordProgress.correct_count), 0).label("correct_count"),
+        func.coalesce(func.sum(WordProgress.error_count), 0).label("error_count"),
+        func.count(func.distinct(case((WordProgress.error_count > 0, WordProgress.word_id)))).label("error_word_count"),
+        func.count(func.distinct(case((WordProgress.focus_level == 2, WordProgress.word_id)))).label("focus_count"),
+        func.max(WordProgress.updated_at).label("last_active"),
+    ).filter(WordProgress.user_id == user_id).group_by(WordProgress.chapter_name).order_by(WordProgress.chapter_name).all()
+    rows = []
+    for name, learned, correct, errors, error_words, focus, last_active in groups:
+        correct, errors = int(correct), int(errors)
+        rows.append({
+            "chapter_name": name,
+            "learned_words": int(learned),
+            "correct_count": correct,
+            "error_count": errors,
+            "accuracy": round(correct / (correct + errors) * 100, 1) if (correct + errors) else None,
+            "error_word_count": int(error_words),
+            "focus_count": int(focus),
+            "last_active": last_active,
+        })
+    return ok(rows=rows)
+
+
 @router.get("/{user_id}/error-words")
 def error_words(user_id: int, pageNum: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100),
+                chapter: str = Query("", max_length=100),
                 admin=Depends(get_current_admin), db: Session = Depends(get_db)):
     """按训练累计错误次数排序的单词榜，用于管理员辅导用户巩固。"""
     require_user(db, user_id)
     base = db.query(WordProgress, VocabularyWord).outerjoin(
         VocabularyWord, VocabularyWord.id == WordProgress.word_id
     ).filter(WordProgress.user_id == user_id, WordProgress.error_count > 0)
+    if chapter:
+        base = base.filter(WordProgress.chapter_name == chapter)
     total = base.count()
     pairs = base.order_by(WordProgress.error_count.desc(), WordProgress.correct_count.asc(),
                           WordProgress.word_id).offset((pageNum - 1) * pageSize).limit(pageSize).all()

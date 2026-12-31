@@ -9,6 +9,7 @@ const router = createRouter({
     { path: '/login', component: () => import('@/views/login.vue') },
     { path: '/', component: Layout, redirect: '/ielts/users', children: [
       { path: 'ielts/vocabulary', component: () => import('@/views/ielts/vocabulary/index.vue'), meta: { title: '公共词库管理' } },
+      { path: 'ielts/vocabulary-stats', component: () => import('@/views/ielts/vocabulary/Stats.vue'), meta: { title: '章节词量统计' } },
       { path: 'ielts/catalog', component: () => import('@/views/ielts/vocabulary/Catalog.vue'), meta: { title: '章节与分组' } },
       { path: 'ielts/transfer', component: () => import('@/views/ielts/vocabulary/Transfer.vue'), meta: { title: '词库导入导出' } },
       { path: 'ielts/users', component: () => import('@/views/ielts/users/index.vue'), meta: { title: '用户管理' } },

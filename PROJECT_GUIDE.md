@@ -14,7 +14,7 @@
 
 ## 2. 阅读顺序与目录地图
 
-新增管理端位于 `admin/`，基于 RuoYi-FastAPI v2.1.0 Vue3 组件裁剪适配，入口为 `/admin/`。部署、初始化管理员及功能范围见 [admin/README.md](admin/README.md)，上游来源见 [admin/UPSTREAM.md](admin/UPSTREAM.md)。管理 API 位于 `backend/app/api/admin.py`，管理员独立存储与鉴权，不替换学习账号；菜单当前仅用户、邀请码和操作日志。
+新增管理端位于 `admin/`，基于 RuoYi-FastAPI v2.1.0 Vue3 组件裁剪适配，入口为 `/admin/`。部署、初始化管理员及功能范围见 [admin/README.md](admin/README.md)，上游来源见 [admin/UPSTREAM.md](admin/UPSTREAM.md)。管理 API 位于 `backend/app/api/admin.py`，管理员独立存储与鉴权，不替换学习账号；菜单由 `/api/admin/getRouters` 提供，含词条管理、章节词量统计、章节与分组、词库导入导出、用户管理、邀请码管理、操作日志。管理端图表用无依赖的 `admin/src/components/BarChart.vue`（横向柱状图，支持指标切换、点击联动）。
 
 首次进入建议依次阅读：`frontend/src/main.ts` → `frontend/src/api/index.js` → `frontend/src/services/vocabulary.js` → `frontend/src/services/sync.js` → 目标页面 → 对应后端 API、schema、model。
 
@@ -43,7 +43,7 @@
 
 ## 3. 功能与定位入口
 
-公共词维护：`admin/src/views/ielts/vocabulary/index.vue` → `backend/app/api/admin_vocabulary.py`。词条管理筛选支持来源 + 章节联动下拉，章节选项由 `/api/admin/vocabulary/chapter-options` 按真实词条分组统计，选中即刷新列表。旧 `/api/vocabulary/words` 写入入口也要求管理员。个人词日额度：`core/vocabulary_quota.py`、`models/vocabulary_quota.py`，成功增删改合计每日10次，北京时间零点重置；额度与业务变更同事务。单用户学习情况与拼错榜：`admin/src/views/ielts/users/stats.vue`（入口在用户管理行内）→ `backend/app/api/admin_user_stats.py`，含概览、error_count 拼错榜及管理员「设为重点」接口（改 focus_level，配合学习端重点词练习页面巩固）。
+公共词维护：`admin/src/views/ielts/vocabulary/index.vue` → `backend/app/api/admin_vocabulary.py`。词条管理筛选支持来源 + 章节联动下拉，章节选项由 `/api/admin/vocabulary/chapter-options` 按真实词条分组统计，选中即刷新列表。旧 `/api/vocabulary/words` 写入入口也要求管理员。个人词日额度：`core/vocabulary_quota.py`、`models/vocabulary_quota.py`，成功增删改合计每日10次，北京时间零点重置；额度与业务变更同事务。单用户学习情况与拼错榜：`admin/src/views/ielts/users/stats.vue`（入口在用户管理行内）→ `backend/app/api/admin_user_stats.py`，含概览、error_count 拼错榜及管理员「设为重点」接口（改 focus_level，配合学习端重点词练习页面巩固）。章节词量统计：`admin/src/views/ielts/vocabulary/Stats.vue`（词条管理页工具栏入口，路由 `/ielts/vocabulary-stats`），复用 `/api/admin/vocabulary/chapter-options` 的 word_count 画柱状图，支持按来源筛选、排序、点击柱条带 `source`/`chapter` query 跳回词条管理联动筛选；章节联动下拉用 `placement="bottom-start"` + 禁用 popper `flip`（`.chapter-select-popper` 限宽）固定在下方，避免空间不足翻到右上方。单用户章节汇总：`/api/admin/users/{user_id}/chapter-stats`（按 chapter_name 聚合 WordProgress 的学习词数、正误、正确率、错词数、重点词数），stats.vue 内用 BarChart 按指标切换展示，点击柱条以 `chapter` 参数联动过滤 `/error-words`；该接口支持 `chapter` 查询参数。
 
 | 需求或问题 | 优先查看 |
 | --- | --- |
@@ -212,3 +212,5 @@ PostgreSQL 数据保存在命名卷；后端另有源码、data、日志挂载�
 6. 涉及词库数据刷新，检查目录缓存和章节内容缓存是否都需要失效。
 7. 按改动范围运行检查，报告实际运行结果；不要以模板测试通过推断业务完整。
 8. 新增入口、改变同步策略、配置或部署方式后，更新本文相关段落。
+
+管理端图表约定：章节词量柱条跳转始终携带该条目的 source 与 chapter，避免全部来源下同名章节混合；正确率使用固定 100% 刻度，无答题记录显示破折号；柱条支持 Tab 聚焦及 Enter/空格操作。管理员调整重点等级后重新加载章节汇总。
