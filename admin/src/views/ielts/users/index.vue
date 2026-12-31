@@ -14,18 +14,20 @@
       <el-table-column label="状态" width="110"><template #default="{ row }"><el-tag :type="row.status === '0' ? 'success' : 'danger'">{{ row.status === '0' ? '正常' : '已禁用' }}</el-tag></template></el-table-column>
       <el-table-column prop="createTime" label="注册时间" min-width="190" />
       <el-table-column prop="lastLogin" label="最近登录" min-width="190" />
-      <el-table-column label="操作" width="110" fixed="right"><template #default="{ row }"><el-button link :type="row.status === '0' ? 'danger' : 'primary'" :disabled="changing.has(row.userId)" @click="changeStatus(row)">{{ row.status === '0' ? '禁用' : '启用' }}</el-button></template></el-table-column>
+      <el-table-column label="操作" width="160" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="router.push({ path: '/ielts/user-stats', query: { userId: row.userId, name: row.userName } })">学习情况</el-button><el-button link :type="row.status === '0' ? 'danger' : 'primary'" :disabled="changing.has(row.userId)" @click="changeStatus(row)">{{ row.status === '0' ? '禁用' : '启用' }}</el-button></template></el-table-column>
     </el-table>
     <Pagination :total="total" v-model:page="page" v-model:limit="limit" @pagination="load" />
   </section>
 </template>
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import Pagination from '@/components/Pagination/index.vue'
 import { useTable } from '@/composables/useTable'
 import { request } from '@/utils/request'
 interface UserRow { userId: number; userName: string; status: string }
+const router = useRouter()
 const keyword = ref('')
 const status = ref('')
 const changing = reactive(new Set<number>())

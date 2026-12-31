@@ -12,6 +12,7 @@ const router = createRouter({
       { path: 'ielts/catalog', component: () => import('@/views/ielts/vocabulary/Catalog.vue'), meta: { title: '章节与分组' } },
       { path: 'ielts/transfer', component: () => import('@/views/ielts/vocabulary/Transfer.vue'), meta: { title: '词库导入导出' } },
       { path: 'ielts/users', component: () => import('@/views/ielts/users/index.vue'), meta: { title: '用户管理' } },
+      { path: 'ielts/user-stats', component: () => import('@/views/ielts/users/stats.vue'), meta: { title: '学习情况' } },
       { path: 'ielts/invitations', component: () => import('@/views/ielts/invitations/index.vue'), meta: { title: '邀请码管理' } },
       { path: 'ielts/audit', component: () => import('@/views/ielts/audit/index.vue'), meta: { title: '操作日志' } },
     ] },
