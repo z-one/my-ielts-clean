@@ -36,10 +36,10 @@ async function request(endpoint, options = {}) {
 
   try {
     const response = await fetch(url, config)
-    const data = await response.json()
+    const data = response.status === 204 ? null : await response.json()
 
     if (!response.ok) {
-      throw new Error(data.detail || '请求失败')
+      throw new Error(data?.detail || '请求失败')
     }
 
     return data
@@ -153,6 +153,7 @@ export const wordsAPI = {
 // 词库 API
 export const vocabularyAPI = {
   getImportantWords: () => get('/api/vocabulary/important-words'),
+  getMaintenanceQuota: () => get('/api/vocabulary/maintenance-quota'),
   getChapters: () => get('/api/vocabulary/chapters'),
   getChapterDetails: (source) => get(`/api/vocabulary/chapter-details${source ? `?source=${encodeURIComponent(source)}` : ''}`),
   getWords: (params = {}) => {

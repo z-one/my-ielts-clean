@@ -18,6 +18,9 @@ exam.Base.metadata.create_all(bind=engine)
 # 导入路由
 from app.api import auth_router, chapters_router, words_router, vocabulary_router, settings_router, exams_router
 from app.api.admin import router as admin_router
+from app.api.admin_vocabulary import router as admin_vocabulary_router
+from app.api.admin_catalog import router as admin_catalog_router
+from app.api.admin_transfer import router as admin_transfer_router
 
 # 创建应用
 app = FastAPI(title="IELTS Vocabulary API", version="1.0.0")
@@ -35,6 +38,9 @@ app.add_middleware(
 # 注册路由
 app.include_router(auth_router)
 app.include_router(admin_router)
+app.include_router(admin_catalog_router)
+app.include_router(admin_transfer_router)
+app.include_router(admin_vocabulary_router)
 app.include_router(chapters_router)
 app.include_router(words_router)
 app.include_router(vocabulary_router)

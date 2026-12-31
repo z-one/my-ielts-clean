@@ -5,8 +5,12 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_optional_current_user
+from app.core.admin import get_current_admin
+from app.core.vocabulary_quota import consume_quota, quota_day, LIMIT
+from app.models.vocabulary_quota import VocabularyDailyQuota
 from app.database import get_db
 from app.models.vocabulary import VocabularyChapter, VocabularyWord
+from app.models.vocabulary_catalog import VocabularyGroup, VocabularyWordOrder
 from app.models.word import WordProgress
 from app.schemas.vocabulary import (
     ImportantVocabularyWordResponse,
@@ -114,6 +118,7 @@ def get_chapters(
 @router.get("/chapter-details", response_model=List[VocabularyChapterResponse])
 def get_chapter_details(
     source: Optional[str] = Query(default=None, pattern="^(system|custom|youdao)$"),
+    current_user=Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     """获取词库章节目录详情。"""
@@ -122,7 +127,17 @@ def get_chapter_details(
         query = query.filter(VocabularyChapter.source == source)
     else:
         query = query.filter(VocabularyChapter.source.in_(["system", "youdao"]))
-    return query.order_by(VocabularyChapter.sort_order.asc(), VocabularyChapter.chapter_name.asc()).all()
+    rows = query.filter(VocabularyChapter.source.in_(["system", "youdao"])).order_by(VocabularyChapter.sort_order.asc(), VocabularyChapter.chapter_name.asc()).all()
+    if current_user and source in (None, "custom"):
+        private = db.query(VocabularyWord.chapter_name, func.count(VocabularyWord.id),
+            func.count(func.distinct(func.coalesce(VocabularyWord.group_name, ""))),
+            func.min(VocabularyWord.created_at), func.max(VocabularyWord.updated_at)).filter(
+            VocabularyWord.source == "custom", VocabularyWord.user_id == current_user.id
+        ).group_by(VocabularyWord.chapter_name).order_by(VocabularyWord.chapter_name).all()
+        rows += [VocabularyChapterResponse(id=-index, chapter_name=r[0],label=r[0],audio="",source="custom",
+            word_count=r[1],group_count=r[2],sort_order=1000000+index,created_at=r[3],updated_at=r[4] or r[3])
+            for index,r in enumerate(private,1)]
+    return rows
 
 
 @router.get("/words", response_model=List[VocabularyWordResponse])
@@ -137,7 +152,14 @@ def get_words(
     query = query.filter(VocabularyWord.chapter_name == chapter_name)
     if source:
         query = query.filter(VocabularyWord.source == source)
-    words = query.order_by(VocabularyWord.id.asc()).all()
+    words = query.outerjoin(VocabularyGroup,
+        (VocabularyGroup.source == VocabularyWord.source)
+        & (VocabularyGroup.owner_id == func.coalesce(VocabularyWord.user_id, 0))
+        & (VocabularyGroup.chapter_name == VocabularyWord.chapter_name)
+        & (VocabularyGroup.group_name == func.coalesce(VocabularyWord.group_name, ""))
+    ).outerjoin(VocabularyWordOrder, VocabularyWordOrder.word_id == VocabularyWord.id).order_by(
+        VocabularyWord.source, func.coalesce(VocabularyGroup.sort_order, 0),
+        func.coalesce(VocabularyWord.group_name, ""), func.coalesce(VocabularyWordOrder.sort_order, 0), VocabularyWord.id).all()
     return [serialize_word(word) for word in words]
 
 
@@ -191,10 +213,10 @@ def search_words(
 @router.post("/words", response_model=VocabularyWordResponse, status_code=status.HTTP_201_CREATED)
 def create_system_word(
     word_data: VocabularyWordCreate,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
-    """创建系统词。当前没有管理员角色，先要求登录，后续可加权限控制。"""
+    """兼容旧导入路径，仅允许管理员创建系统词。"""
     word = VocabularyWord(
         user_id=None,
         chapter_name=word_data.chapter_name,
@@ -217,7 +239,7 @@ def create_system_word(
 @router.post("/words/batch", status_code=status.HTTP_201_CREATED)
 def batch_create_system_words(
     batch_data: VocabularyWordBatchCreate,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
     """批量创建系统词，用于后续从 vocabulary.js 导入后端。"""
@@ -259,6 +281,7 @@ def create_custom_word(
         )
 
     """创建当前用户的自添加生词。"""
+    consume_quota(db, current_user.id)
     word = VocabularyWord(
         user_id=current_user.id,
         chapter_name=word_data.chapter_name,
@@ -298,8 +321,11 @@ def update_custom_word(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="自添加生词不存在")
 
     update_data = word_update.model_dump(exclude_unset=True)
+    if any(value is None for value in update_data.values()):
+        raise HTTPException(status_code=422, detail="修改字段不能为null")
+    consume_quota(db, current_user.id)
     if "word" in update_data:
-        update_data["word_variants"] = encode_word_list(update_data.get("word_variants") or update_data["word"])
+        update_data["word_variants"] = update_data.get("word_variants") or update_data["word"]
         update_data["word"] = update_data["word"][0]
     if "word_variants" in update_data and update_data["word_variants"] is not None:
         update_data["word_variants"] = encode_word_list(update_data["word_variants"])
@@ -329,4 +355,13 @@ def delete_custom_word(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="自添加生词不存在")
 
     db.delete(word)
+    consume_quota(db, current_user.id)
     db.commit()
+
+
+@router.get("/maintenance-quota")
+def maintenance_quota(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    day = quota_day()
+    row = db.get(VocabularyDailyQuota, (current_user.id, day))
+    used = row.used if row else 0
+    return {"limit": LIMIT, "used": used, "remaining": max(0, LIMIT - used), "day": day, "timezone": "Asia/Shanghai"}

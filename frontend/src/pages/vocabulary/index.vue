@@ -2,7 +2,7 @@
 <script setup generic="T extends any, O extends any">
 import { loadUserSettings as loadUserSettingsFromBackend, syncUserSettings, syncWordProgress, updateChapterStatus, updateWordFocusLevel } from '../../services/sync'
 import { CUSTOM_CHAPTER_NAME, buildChapterStatusMap, createBackendCustomWords, loadChapterDetailsWithCache, loadChapterWords } from '../../services/vocabulary'
-import { chaptersAPI, wordsAPI } from '../../api'
+import { chaptersAPI, wordsAPI, vocabularyAPI } from '../../api'
 import { useAuthStore } from '~/stores/auth'
 
 const authStore = useAuthStore()
@@ -30,6 +30,14 @@ const isShowSource = ref(false)
 const isHideMastered = ref(false)
 const isShuffleMode = ref(false)
 const isShowAddWordDialog = ref(false)
+const maintenanceQuota = ref(null)
+async function refreshMaintenanceQuota() {
+  if (!authStore.isAuthenticated)
+    return
+  try { maintenanceQuota.value = await vocabularyAPI.getMaintenanceQuota() }
+  catch { maintenanceQuota.value = null }
+}
+watch(isShowAddWordDialog, open => { if (open) refreshMaintenanceQuota() })
 const showChapterStatusDialog = ref(false) // 显示章节状态设置对话框
 const currentPage = ref(1)
 const statusFilter = ref('all') // 状态筛选：all, not_learned, learned, completed, mastered
@@ -882,6 +890,12 @@ async function removeSingleWord(item) {
   if (!confirm(`确定要剔除单词"${item.word[0]}"吗？此操作不可恢复。`))
     return
 
+  if (category.value === CUSTOM_CHAPTER_NAME) {
+    if (!authStore.isAuthenticated) { alert('请登录后维护个人词条'); return }
+    try { await vocabularyAPI.deleteCustomWord(item.id); await refreshMaintenanceQuota() }
+    catch (error) { alert(error.message || '删除失败'); return }
+  }
+
   const words = refVocabulary[category.value].words
 
   // 查找并删除单词
@@ -943,11 +957,19 @@ async function removeErrorWords() {
   }
 
   // 从数组中移除错词
+  let removedCount = 0
   for (const { group, item } of wordsToRemove) {
+    if (category.value === CUSTOM_CHAPTER_NAME) {
+      if (!authStore.isAuthenticated) { alert('请登录后维护个人词条'); break }
+      try { await vocabularyAPI.deleteCustomWord(item.id) }
+      catch (error) { alert(error.message || '删除失败'); break }
+    }
     const index = group.findIndex(w => w.id === item.id)
     if (index > -1)
       group.splice(index, 1)
+    removedCount += 1
   }
+  await refreshMaintenanceQuota()
 
   // 更新章节统计
   const chapter = refVocabulary[category.value]
@@ -967,7 +989,7 @@ async function removeErrorWords() {
   // 关闭只显示错误模式
   isOnlyShowErrors.value = false
 
-  alert(`已成功剔除 ${wordsToRemove.length} 个错词`)
+  alert(`已成功剔除 ${removedCount} 个错词`)
 }
 
 function clearProgress() {
@@ -1233,6 +1255,10 @@ const selectedNewWordPos = computed(() => newWord.value.pos.length ? newWord.val
 
 // 添加新单词
 async function addNewWord() {
+  if (!authStore.isAuthenticated) {
+    alert('请登录后维护个人词条，每天最多维护10次（北京时间零点重置）')
+    return
+  }
   existingCustomWords.value = []
   if (!newWord.value.word.trim() || !newWord.value.meaning.trim()) {
     alert('请填写单词和中文释义')
@@ -1261,12 +1287,15 @@ async function addNewWord() {
         example: newWord.value.example,
       })
       newGroup = result.created
+      await refreshMaintenanceQuota()
+      if (result.error)
+        alert(`部分词条已保存：${result.error}`)
       existingCustomWords.value = result.existing
       newGroup.label = groupName
     }
     catch (error) {
       console.error('添加生词入库失败:', error)
-      alert('添加生词失败，请稍后重试')
+      alert(error.message || '添加生词失败，请稍后重试')
       return
     }
   }
@@ -1302,12 +1331,26 @@ async function addNewWord() {
 }
 
 // 删除单词
-function removeWord(groupIndex, wordIndex) {
+async function removeWord(groupIndex, wordIndex) {
   const customWords = refVocabulary[CUSTOM_CHAPTER_NAME]
   if (!customWords?.words?.[groupIndex])
     return
 
+  if (!authStore.isAuthenticated) {
+    alert('请登录后维护个人词条')
+    return false
+  }
+  try {
+    await vocabularyAPI.deleteCustomWord(customWords.words[groupIndex][wordIndex].id)
+  }
+  catch (error) {
+    alert(error.message || '删除失败')
+    await refreshMaintenanceQuota()
+    return false
+  }
+
   customWords.words[groupIndex].splice(wordIndex, 1)
+  await refreshMaintenanceQuota()
 
   // 如果组为空，删除整个组
   if (customWords.words[groupIndex].length === 0)
@@ -1316,33 +1359,31 @@ function removeWord(groupIndex, wordIndex) {
   customWords.groupCount = customWords.words.length
   customWords.wordCount = customWords.words.reduce((sum, group) => sum + group.length, 0)
 
-  saveCustomWords()
+  return true
 }
 
 // 删除整组
-function removeGroup(groupIndex) {
+async function removeGroup(groupIndex) {
   const customWords = refVocabulary[CUSTOM_CHAPTER_NAME]
   if (!customWords?.words)
     return
 
-  customWords.words.splice(groupIndex, 1)
-
-  customWords.groupCount = customWords.words.length
-  customWords.wordCount = customWords.words.reduce((sum, group) => sum + group.length, 0)
-
-  saveCustomWords()
+  const group = customWords.words[groupIndex]
+  while (customWords.words.includes(group) && group.length) {
+    if (!await removeWord(customWords.words.indexOf(group), 0))
+      return false
+  }
+  return true
 }
 
 // 清空所有自定义单词
-function clearCustomWords() {
+async function clearCustomWords() {
   if (confirm('确定要清空所有自添加的生词吗？此操作不可恢复。')) {
-    refVocabulary[CUSTOM_CHAPTER_NAME] = {
-      groupCount: 0,
-      wordCount: 0,
-      audio: '',
-      words: [],
+    const customWords = refVocabulary[CUSTOM_CHAPTER_NAME]
+    while (customWords?.words?.length) {
+      if (!await removeGroup(0))
+        return
     }
-    saveCustomWords()
   }
 }
 
@@ -2141,7 +2182,7 @@ watch(
         <!-- 快速添加表单 -->
         <div class="mb-6 rounded-lg bg-blue-50 p-4 dark:bg-blue-900/20">
           <h4 class="mb-3 text-lg font-medium text-blue-900 dark:text-blue-100">
-            快速添加单词
+            快速添加单词（每天最多维护10次，北京时间零点重置）
           </h4>
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <input
@@ -2217,7 +2258,7 @@ watch(
               class="bg-blue-600 text-white mobile-button dark:bg-blue-500 hover:bg-blue-700 focus:ring-blue-300 dark:hover:bg-blue-600 dark:focus:ring-blue-800"
               @click="addNewWord"
             >
-              ➕ 添加单词
+              ➕ 添加单词<span v-if="maintenanceQuota">（今日剩余 {{ maintenanceQuota.remaining }} 次）</span>
             </button>
           </div>
         </div>

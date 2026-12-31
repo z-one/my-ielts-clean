@@ -30,7 +30,7 @@ class VocabularyWordCreate(VocabularyWordBase):
 
 
 class VocabularyWordBatchCreate(BaseModel):
-    words: List[VocabularyWordCreate]
+    words: List[VocabularyWordCreate] = Field(min_length=1, max_length=100)
 
 
 class CustomVocabularyWordCreate(VocabularyWordBase):

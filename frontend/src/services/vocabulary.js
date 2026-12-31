@@ -204,9 +204,7 @@ export async function loadChapterWords(chapterName, chapterDetails = []) {
     throw new Error('chapterName is required before loading vocabulary words')
 
   // 1. 检查缓存
-  const cached = readChapterWordsCache(chapterName)
-  if (cached)
-    return cached
+  // Fetch fresh contents so administrator maintenance is visible after reload.
 
   // 2. 从后端加载
   const words = await vocabularyAPI.getWords({ chapterName })
@@ -249,9 +247,7 @@ export async function loadChapterWords(chapterName, chapterDetails = []) {
 }
 
 export async function loadChapterDetailsWithCache() {
-  const cached = readChapterCache()
-  if (cached)
-    return cached
+  // Directory counts can change through the management console.
 
   const chapterDetails = await vocabularyAPI.getChapterDetails()
   writeChapterCache(chapterDetails)
@@ -368,7 +364,9 @@ export async function createBackendCustomWords({ words, pos, meaning, example })
   const groupName = `自定义组 ${new Date().toISOString().slice(0, 10)}`
 
   for (const word of words) {
-    const result = await vocabularyAPI.createCustomWord({
+    let result
+    try {
+      result = await vocabularyAPI.createCustomWord({
       chapter_name: CUSTOM_CHAPTER_NAME,
       group_name: groupName,
       word: [word],
@@ -378,7 +376,13 @@ export async function createBackendCustomWords({ words, pos, meaning, example })
       example: example || '',
       extra: '',
       metadata: JSON.stringify({ source: 'frontend-custom-word' }),
-    })
+      })
+    }
+    catch (error) {
+      if (created.length || existing.length)
+        return { created, existing, error: error.message }
+      throw error
+    }
     const normalized = normalizeBackendWord(result.word || result)
     if (result.already_exists)
       existing.push(normalized)

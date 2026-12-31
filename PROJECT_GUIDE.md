@@ -43,6 +43,8 @@
 
 ## 3. 功能与定位入口
 
+公共词维护：`admin/src/views/ielts/vocabulary/index.vue` → `backend/app/api/admin_vocabulary.py`。旧 `/api/vocabulary/words` 写入入口也要求管理员。个人词日额度：`core/vocabulary_quota.py`、`models/vocabulary_quota.py`，成功增删改合计每日10次，北京时间零点重置；额度与业务变更同事务。
+
 | 需求或问题 | 优先查看 |
 | --- | --- |
 | 首页和模块入口 | `frontend/src/pages/index.vue`、`components/TheHeader.vue` |
